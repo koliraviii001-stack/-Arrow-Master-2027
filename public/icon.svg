@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E56A0" />
+      <stop offset="55%" stop-color="#0D3466" />
+      <stop offset="100%" stop-color="#081C3A" />
+    </linearGradient>
+    <linearGradient id="arrowShine" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#DBEAFE" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)" />
+  <rect x="28" y="28" width="456" height="456" rx="92" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="6" />
+  <!-- Crisp interconnected maze-arrow motif -->
+  <path d="M124 358 L124 256 L228 256 L228 164 L322 164" fill="none" stroke="url(#arrowShine)" stroke-width="34" stroke-linecap="round" stroke-linejoin="round" />
+  <polygon points="392,164 310,112 310,216" fill="#FFFFFF" />
+  <path d="M388 268 L388 358 L244 358" fill="none" stroke="rgba(191,219,254,0.88)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" />
+  <polygon points="186,358 256,318 256,398" fill="#BFDBFE" />
+  <path d="M124 148 L124 202" fill="none" stroke="rgba(147,197,253,0.7)" stroke-width="20" stroke-linecap="round" />
+  <circle cx="124" cy="148" r="14" fill="#93C5FD" />
+</svg>

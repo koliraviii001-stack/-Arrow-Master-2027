@@ -1,0 +1,317 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private player account and leaderboard identity settings. Strictly owner-only.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Private verified account email (never copied to public leaderboards)."
+        },
+        "nickname": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9 _\\-.]{2,20}$",
+          "description": "Public display nickname shown on the World Leaderboard."
+        },
+        "avatarId": {
+          "type": "string",
+          "enum": ["arrow", "crown", "diamond", "shield", "bolt", "star", "flame", "gem"],
+          "description": "Selected profile avatar emblem."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last profile update."
+        }
+      },
+      "required": ["uid", "nickname", "avatarId", "createdAt", "updatedAt"]
+    },
+    "RewardClaim": {
+      "title": "RewardClaim",
+      "description": "Immutable record preventing duplicate claiming of weekly Top 10 competition rewards.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the claiming player."
+        },
+        "weekKey": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 8,
+          "pattern": "^[0-9]{4}-W[0-9]{2}$",
+          "description": "Completed ISO UTC week identifier."
+        },
+        "rank": {
+          "type": "integer",
+          "description": "Verified final rank between 1 and 10."
+        },
+        "coinsAwarded": {
+          "type": "integer",
+          "description": "Coins granted for this rank tier."
+        },
+        "diamondsAwarded": {
+          "type": "integer",
+          "description": "Diamonds granted for this rank tier."
+        },
+        "hintsAwarded": {
+          "type": "integer",
+          "description": "Hints granted for this rank tier."
+        },
+        "claimedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the reward was claimed."
+        }
+      },
+      "required": ["uid", "weekKey", "rank", "coinsAwarded", "diamondsAwarded", "hintsAwarded", "claimedAt"]
+    },
+    "AllTimeEntry": {
+      "title": "AllTimeEntry",
+      "description": "Public non-PII entry for the global All-Time Top 100 leaderboard.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nickname": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9 _\\-.]{2,20}$"
+        },
+        "avatarId": {
+          "type": "string",
+          "enum": ["arrow", "crown", "diamond", "shield", "bolt", "star", "flame", "gem"]
+        },
+        "score": {
+          "type": "integer",
+          "description": "Cumulative All-Time game score."
+        },
+        "highestLevel": {
+          "type": "integer",
+          "description": "Highest unlocked normal level (endless progression, 1+)."
+        },
+        "bossesDefeated": {
+          "type": "integer",
+          "description": "Number of Legendary Bosses defeated (endless arenas, 0+)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "nickname", "avatarId", "score", "highestLevel", "bossesDefeated", "updatedAt"]
+    },
+    "DailyEntry": {
+      "title": "DailyEntry",
+      "description": "Public non-PII entry for the Daily UTC Top 100 leaderboard.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dayKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "nickname": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9 _\\-.]{2,20}$"
+        },
+        "avatarId": {
+          "type": "string",
+          "enum": ["arrow", "crown", "diamond", "shield", "bolt", "star", "flame", "gem"]
+        },
+        "score": {
+          "type": "integer"
+        },
+        "gamesCleared": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "dayKey", "nickname", "avatarId", "score", "gamesCleared", "updatedAt"]
+    },
+    "WeeklyEntry": {
+      "title": "WeeklyEntry",
+      "description": "Public non-PII entry for the Weekly Competition Top 100 leaderboard.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "weekKey": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 8,
+          "pattern": "^[0-9]{4}-W[0-9]{2}$"
+        },
+        "nickname": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9 _\\-.]{2,20}$"
+        },
+        "avatarId": {
+          "type": "string",
+          "enum": ["arrow", "crown", "diamond", "shield", "bolt", "star", "flame", "gem"]
+        },
+        "score": {
+          "type": "integer"
+        },
+        "gamesCleared": {
+          "type": "integer"
+        },
+        "bossesDefeated": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "weekKey", "nickname", "avatarId", "score", "gamesCleared", "bossesDefeated", "updatedAt"]
+    },
+    "PlayerCloudSave": {
+      "title": "PlayerCloudSave",
+      "description": "Private owner-only cloud backup of game progress, coins, diamonds, skins, and daily streak.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "currentLevel": { "type": "integer" },
+        "highestUnlocked": { "type": "integer" },
+        "totalScore": { "type": "integer" },
+        "bestCombo": { "type": "integer" },
+        "totalCleared": { "type": "integer" },
+        "totalStars": { "type": "integer" },
+        "hints": { "type": "integer" },
+        "coins": { "type": "integer" },
+        "diamonds": { "type": "integer" },
+        "unlockedSkins": { "type": "array" },
+        "equippedSkin": {
+          "type": "string",
+          "enum": ["classic", "sapphire", "emerald", "ruby", "amethyst", "frost", "obsidian_gold", "aurora"]
+        },
+        "dailyStreak": { "type": "integer" },
+        "lastDailyClaimDate": { "type": "string" },
+        "totalDailyClaims": { "type": "integer" },
+        "bossHighestUnlocked": { "type": "integer" },
+        "bossesDefeated": { "type": "integer" },
+        "badgesUnlocked": { "type": "array" },
+        "utcDayKey": { "type": "string" },
+        "dailyScoreEarned": { "type": "integer" },
+        "dailyGamesCleared": { "type": "integer" },
+        "utcWeekKey": { "type": "string" },
+        "weeklyScoreEarned": { "type": "integer" },
+        "weeklyGamesCleared": { "type": "integer" },
+        "claimedCompetitionWeeks": { "type": "array" },
+        "soundEnabled": { "type": "boolean" },
+        "sfxVolume": { "type": "number" },
+        "musicEnabled": { "type": "boolean" },
+        "musicVolume": { "type": "number" },
+        "showGuide": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "currentLevel",
+        "highestUnlocked",
+        "totalScore",
+        "hints",
+        "coins",
+        "diamonds",
+        "unlockedSkins",
+        "equippedSkin",
+        "dailyStreak",
+        "totalDailyClaims",
+        "bossHighestUnlocked",
+        "bossesDefeated",
+        "badgesUnlocked",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PlayerLevelMaps": {
+      "title": "PlayerLevelMaps",
+      "description": "Private owner-only per-level star and best score maps kept separate from compact save metadata.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "starsByLevel": { "type": "object" },
+        "bestLevelScore": { "type": "object" },
+        "bossStarsByLevel": { "type": "object" },
+        "bossBestScore": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "starsByLevel", "bestLevelScore", "bossStarsByLevel", "bossBestScore", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private owner-only user profile containing account email and nickname/avatar settings."
+    },
+    "/users/{userId}/saves/main": {
+      "schema": { "$ref": "#/entities/PlayerCloudSave" },
+      "description": "Private owner-only cloud save of player progress, coins, diamonds, skins, and daily login state."
+    },
+    "/users/{userId}/saves/maps": {
+      "schema": { "$ref": "#/entities/PlayerLevelMaps" },
+      "description": "Private owner-only per-level stars and high score maps."
+    },
+    "/users/{userId}/reward_claims/{weekKey}": {
+      "schema": { "$ref": "#/entities/RewardClaim" },
+      "description": "Immutable owner-only weekly Top 10 competition reward claim receipts."
+    },
+    "/leaderboards_all/{userId}": {
+      "schema": { "$ref": "#/entities/AllTimeEntry" },
+      "description": "Global All-Time Top 100 leaderboard entries (no PII)."
+    },
+    "/leaderboards_daily/{dayKey}/entries/{userId}": {
+      "schema": { "$ref": "#/entities/DailyEntry" },
+      "description": "Daily UTC Top 100 leaderboard entries (no PII)."
+    },
+    "/leaderboards_weekly/{weekKey}/entries/{userId}": {
+      "schema": { "$ref": "#/entities/WeeklyEntry" },
+      "description": "Weekly Competition Top 100 leaderboard entries (no PII)."
+    }
+  }
+}

@@ -1,0 +1,416 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared Hardened Primitives ----
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true;
+    }
+
+    function isAnonymousGuest() {
+      return isSignedIn()
+        && request.auth.token.firebase.sign_in_provider == 'anonymous';
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    function isOwnerOrGuest(uid) {
+      return isSignedIn()
+        && request.auth.uid == uid
+        && (isVerifiedUser() || isAnonymousGuest());
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isDayKey(key) {
+      return key is string
+        && key.size() == 10
+        && key.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isWeekKey(key) {
+      return key is string
+        && key.size() == 8
+        && key.matches('^[0-9]{4}-W[0-9]{2}$');
+    }
+
+    function isValidNickname(name) {
+      return name is string
+        && name.size() >= 2
+        && name.size() <= 20
+        && name.matches('^[a-zA-Z0-9 _\\-.]{2,20}$');
+    }
+
+    function isValidAvatarId(avatarId) {
+      return avatarId is string
+        && avatarId in ['arrow', 'crown', 'diamond', 'shield', 'bolt', 'star', 'flame', 'gem'];
+    }
+
+    function isValidSkinId(skinId) {
+      return skinId is string
+        && skinId in ['classic', 'sapphire', 'emerald', 'ruby', 'amethyst', 'frost', 'obsidian_gold', 'aurora'];
+    }
+
+    // ---- Validation Blueprints (Anti-Update-Gap) ----
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'nickname', 'avatarId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'nickname', 'avatarId', 'createdAt', 'updatedAt'])
+        && data.uid == uid
+        && data.uid == request.auth.uid
+        && (!('email' in data) || (data.email is string && data.email.size() >= 3 && data.email.size() <= 254))
+        && isValidNickname(data.nickname)
+        && isValidAvatarId(data.avatarId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCloudSave(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'currentLevel', 'highestUnlocked', 'totalScore', 'bestCombo', 'totalCleared',
+          'totalStars', 'hints', 'coins', 'diamonds', 'unlockedSkins', 'equippedSkin',
+          'dailyStreak', 'totalDailyClaims', 'bossHighestUnlocked', 'bossesDefeated',
+          'badgesUnlocked', 'dailyScoreEarned', 'dailyGamesCleared', 'weeklyScoreEarned',
+          'weeklyGamesCleared', 'claimedCompetitionWeeks', 'soundEnabled', 'sfxVolume',
+          'musicEnabled', 'musicVolume', 'showGuide', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'currentLevel', 'highestUnlocked', 'totalScore', 'bestCombo', 'totalCleared',
+          'totalStars', 'hints', 'coins', 'diamonds', 'unlockedSkins', 'equippedSkin',
+          'dailyStreak', 'lastDailyClaimDate', 'totalDailyClaims', 'bossHighestUnlocked',
+          'bossesDefeated', 'badgesUnlocked', 'utcDayKey', 'dailyScoreEarned',
+          'dailyGamesCleared', 'utcWeekKey', 'weeklyScoreEarned', 'weeklyGamesCleared',
+          'claimedCompetitionWeeks', 'soundEnabled', 'sfxVolume', 'musicEnabled',
+          'musicVolume', 'showGuide', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == uid
+        && data.uid == request.auth.uid
+        && data.currentLevel is int && data.currentLevel >= 1 && data.currentLevel <= 1000000000
+        && data.highestUnlocked is int && data.highestUnlocked >= 1 && data.highestUnlocked <= 1000000000
+        && data.totalScore is int && data.totalScore >= 0 && data.totalScore <= 10000000000
+        && data.bestCombo is int && data.bestCombo >= 0 && data.bestCombo <= 1000000
+        && data.totalCleared is int && data.totalCleared >= 0 && data.totalCleared <= 1000000000
+        && data.totalStars is int && data.totalStars >= 0 && data.totalStars <= 3000000000
+        && data.hints is int && data.hints >= 0 && data.hints <= 99
+        && data.coins is int && data.coins >= 0 && data.coins <= 100000000
+        && data.diamonds is int && data.diamonds >= 0 && data.diamonds <= 10000000
+        && data.unlockedSkins is list && data.unlockedSkins.size() >= 1 && data.unlockedSkins.size() <= 20
+        && data.unlockedSkins[0] is string
+        && data.unlockedSkins.hasOnly(['classic', 'sapphire', 'emerald', 'ruby', 'amethyst', 'frost', 'obsidian_gold', 'aurora'])
+        && isValidSkinId(data.equippedSkin)
+        && data.dailyStreak is int && data.dailyStreak >= 0 && data.dailyStreak <= 7
+        && (!('lastDailyClaimDate' in data) || isDayKey(data.lastDailyClaimDate))
+        && data.totalDailyClaims is int && data.totalDailyClaims >= 0 && data.totalDailyClaims <= 1000000
+        && data.bossHighestUnlocked is int && data.bossHighestUnlocked >= 1 && data.bossHighestUnlocked <= 100000000
+        && data.bossesDefeated is int && data.bossesDefeated >= 0 && data.bossesDefeated <= 100000000
+        && data.badgesUnlocked is list && data.badgesUnlocked.size() <= 10
+        && data.badgesUnlocked.hasOnly(['iron_breaker', 'solar_slayer', 'prism_conqueror', 'frost_sovereign', 'eternal_legend'])
+        && (!('utcDayKey' in data) || isDayKey(data.utcDayKey))
+        && data.dailyScoreEarned is int && data.dailyScoreEarned >= 0 && data.dailyScoreEarned <= 500000000
+        && data.dailyGamesCleared is int && data.dailyGamesCleared >= 0 && data.dailyGamesCleared <= 1000000
+        && (!('utcWeekKey' in data) || isWeekKey(data.utcWeekKey))
+        && data.weeklyScoreEarned is int && data.weeklyScoreEarned >= 0 && data.weeklyScoreEarned <= 1000000000
+        && data.weeklyGamesCleared is int && data.weeklyGamesCleared >= 0 && data.weeklyGamesCleared <= 10000000
+        && data.claimedCompetitionWeeks is list && data.claimedCompetitionWeeks.size() <= 260
+        && (data.claimedCompetitionWeeks.size() == 0 || data.claimedCompetitionWeeks[0] is string)
+        && data.soundEnabled is bool
+        && data.sfxVolume is number && data.sfxVolume >= 0 && data.sfxVolume <= 1
+        && data.musicEnabled is bool
+        && data.musicVolume is number && data.musicVolume <= 1
+        && data.musicVolume >= 0
+        && data.showGuide is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLevelMaps(data, uid) {
+      return data.keys().hasAll(['uid', 'starsByLevel', 'bestLevelScore', 'bossStarsByLevel', 'bossBestScore', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'starsByLevel', 'bestLevelScore', 'bossStarsByLevel', 'bossBestScore', 'updatedAt'])
+        && data.uid == uid
+        && data.uid == request.auth.uid
+        && data.starsByLevel is map && data.starsByLevel.size() <= 2500
+        && data.bestLevelScore is map && data.bestLevelScore.size() <= 2500
+        && data.bossStarsByLevel is map && data.bossStarsByLevel.size() <= 500
+        && data.bossBestScore is map && data.bossBestScore.size() <= 500
+        && data.updatedAt is timestamp;
+    }
+
+    function matchesWeeklyPrizeTier(data) {
+      return (data.rank == 1 && data.coinsAwarded == 1500 && data.diamondsAwarded == 100 && data.hintsAwarded == 5)
+        || (data.rank == 2 && data.coinsAwarded == 1000 && data.diamondsAwarded == 65 && data.hintsAwarded == 3)
+        || (data.rank == 3 && data.coinsAwarded == 750 && data.diamondsAwarded == 45 && data.hintsAwarded == 2)
+        || (data.rank >= 4 && data.rank <= 10 && data.coinsAwarded == 400 && data.diamondsAwarded == 25 && data.hintsAwarded == 1);
+    }
+
+    function isValidRewardClaim(data, uid, weekKey) {
+      return data.keys().hasAll(['uid', 'weekKey', 'rank', 'coinsAwarded', 'diamondsAwarded', 'hintsAwarded', 'claimedAt'])
+        && data.keys().hasOnly(['uid', 'weekKey', 'rank', 'coinsAwarded', 'diamondsAwarded', 'hintsAwarded', 'claimedAt'])
+        && data.uid == uid
+        && data.uid == request.auth.uid
+        && data.weekKey == weekKey
+        && data.rank is int && data.rank >= 1 && data.rank <= 10
+        && data.coinsAwarded is int
+        && data.diamondsAwarded is int
+        && data.hintsAwarded is int
+        && matchesWeeklyPrizeTier(data)
+        && data.claimedAt is timestamp;
+    }
+
+    function isValidAllTimeEntry(data, uid) {
+      return data.keys().hasAll(['uid', 'nickname', 'avatarId', 'score', 'highestLevel', 'bossesDefeated', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'nickname', 'avatarId', 'score', 'highestLevel', 'bossesDefeated', 'updatedAt'])
+        && data.uid == uid
+        && data.uid == request.auth.uid
+        && isValidNickname(data.nickname)
+        && isValidAvatarId(data.avatarId)
+        && data.score is int && data.score >= 0 && data.score <= 10000000000
+        && data.highestLevel is int && data.highestLevel >= 1 && data.highestLevel <= 1000000000
+        && data.bossesDefeated is int && data.bossesDefeated >= 0 && data.bossesDefeated <= 100000000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDailyEntry(data, uid, dayKey) {
+      return data.keys().hasAll(['uid', 'dayKey', 'nickname', 'avatarId', 'score', 'gamesCleared', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'dayKey', 'nickname', 'avatarId', 'score', 'gamesCleared', 'updatedAt'])
+        && data.uid == uid
+        && data.uid == request.auth.uid
+        && data.dayKey == dayKey
+        && isValidNickname(data.nickname)
+        && isValidAvatarId(data.avatarId)
+        && data.score is int && data.score >= 0 && data.score <= 500000000
+        && data.gamesCleared is int && data.gamesCleared >= 0 && data.gamesCleared <= 1000000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWeeklyEntry(data, uid, weekKey) {
+      return data.keys().hasAll(['uid', 'weekKey', 'nickname', 'avatarId', 'score', 'gamesCleared', 'bossesDefeated', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'weekKey', 'nickname', 'avatarId', 'score', 'gamesCleared', 'bossesDefeated', 'updatedAt'])
+        && data.uid == uid
+        && data.uid == request.auth.uid
+        && data.weekKey == weekKey
+        && isValidNickname(data.nickname)
+        && isValidAvatarId(data.avatarId)
+        && data.score is int && data.score >= 0 && data.score <= 1000000000
+        && data.gamesCleared is int && data.gamesCleared >= 0 && data.gamesCleared <= 10000000
+        && data.bossesDefeated is int && data.bossesDefeated >= 0 && data.bossesDefeated <= 100000000
+        && data.updatedAt is timestamp;
+    }
+
+    // ---- 1. Private Player Profiles (PII Isolated, Owner-Only or Anonymous Guest Self) ----
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwnerOrGuest(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwnerOrGuest(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwnerOrGuest(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['nickname', 'avatarId', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwnerOrGuest(userId);
+
+      // Private Cloud Save of Progress, Coins, Diamonds, Skins & Daily Streak
+      match /saves/{saveId} {
+        allow get: if isValidId(userId) && saveId in ['main', 'maps'] && isOwnerOrGuest(userId);
+        allow list: if false;
+        allow create: if isValidId(userId)
+          && isOwnerOrGuest(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && (
+            (saveId == 'main'
+              && isValidCloudSave(incoming(), userId)
+              && incoming().createdAt == request.time
+              && incoming().updatedAt == request.time)
+            ||
+            (saveId == 'maps'
+              && isValidLevelMaps(incoming(), userId)
+              && incoming().updatedAt == request.time)
+          );
+        allow update: if isValidId(userId)
+          && isOwnerOrGuest(userId)
+          && (
+            (saveId == 'main'
+              && isValidCloudSave(incoming(), userId)
+              && incoming().uid == existing().uid
+              && incoming().createdAt == existing().createdAt
+              && incoming().updatedAt == request.time
+              && incoming().highestUnlocked >= existing().highestUnlocked
+              && incoming().bossHighestUnlocked >= existing().bossHighestUnlocked
+              && incoming().totalScore >= existing().totalScore
+              // Anti-tamper delta guards capping realistic single-sync gains
+              && incoming().totalScore - existing().totalScore <= 50000
+              && incoming().coins - existing().coins <= 2500
+              && incoming().diamonds - existing().diamonds <= 150
+              && incoming().totalDailyClaims >= existing().totalDailyClaims
+              && incoming().totalDailyClaims - existing().totalDailyClaims <= 1
+              && incoming().unlockedSkins.size() >= existing().unlockedSkins.size()
+              && incoming().badgesUnlocked.size() >= existing().badgesUnlocked.size()
+              && incoming().claimedCompetitionWeeks.size() >= existing().claimedCompetitionWeeks.size()
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'currentLevel', 'highestUnlocked', 'totalScore', 'bestCombo', 'totalCleared',
+                'totalStars', 'hints', 'coins', 'diamonds', 'unlockedSkins', 'equippedSkin',
+                'dailyStreak', 'lastDailyClaimDate', 'totalDailyClaims', 'bossHighestUnlocked',
+                'bossesDefeated', 'badgesUnlocked', 'utcDayKey', 'dailyScoreEarned',
+                'dailyGamesCleared', 'utcWeekKey', 'weeklyScoreEarned', 'weeklyGamesCleared',
+                'claimedCompetitionWeeks', 'soundEnabled', 'sfxVolume', 'musicEnabled',
+                'musicVolume', 'showGuide', 'updatedAt'
+              ]))
+            ||
+            (saveId == 'maps'
+              && isValidLevelMaps(incoming(), userId)
+              && incoming().uid == existing().uid
+              && incoming().updatedAt == request.time
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'starsByLevel', 'bestLevelScore', 'bossStarsByLevel', 'bossBestScore', 'updatedAt'
+              ]))
+          );
+        allow delete: if isValidId(userId) && saveId in ['main', 'maps'] && isOwnerOrGuest(userId);
+      }
+
+      // Immutable Weekly Competition Reward Claim Receipts
+      match /reward_claims/{weekKey} {
+        allow get: if isValidId(userId) && isWeekKey(weekKey) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.uid == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isWeekKey(weekKey)
+          && isOwner(userId)
+          && isValidRewardClaim(incoming(), userId, weekKey)
+          && incoming().claimedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && exists(/databases/$(database)/documents/leaderboards_weekly/$(weekKey)/entries/$(userId));
+        allow update, delete: if false;
+      }
+    }
+
+    // ---- 2. Global All-Time Leaderboard (Public non-PII Top 100) ----
+    match /leaderboards_all/{userId} {
+      allow get: if isValidId(userId);
+      allow list: if request.query.limit != null
+        && request.query.limit <= 100
+        && resource.data.score is int
+        && resource.data.score >= 0;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidAllTimeEntry(incoming(), userId)
+        && incoming().score <= 5000000
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidAllTimeEntry(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Update display profile only
+          incoming().diff(existing()).affectedKeys().hasOnly(['nickname', 'avatarId', 'updatedAt'])
+          ||
+          // Action 2: Submit progress (monotonic score, tightened anti-tamper cap)
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['nickname', 'avatarId', 'score', 'highestLevel', 'bossesDefeated', 'updatedAt'])
+            && incoming().score >= existing().score
+            && incoming().score - existing().score <= 50000
+            && incoming().highestLevel >= existing().highestLevel
+            && incoming().bossesDefeated >= existing().bossesDefeated
+          )
+        );
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    // ---- 3. Daily UTC Leaderboard (Public non-PII Top 100) ----
+    match /leaderboards_daily/{dayKey}/entries/{userId} {
+      allow get: if isDayKey(dayKey) && isValidId(userId);
+      allow list: if isDayKey(dayKey)
+        && request.query.limit != null
+        && request.query.limit <= 100
+        && resource.data.score is int
+        && resource.data.score >= 0;
+      allow create: if isDayKey(dayKey)
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidDailyEntry(incoming(), userId, dayKey)
+        && incoming().score <= 250000
+        && incoming().updatedAt == request.time;
+      allow update: if isDayKey(dayKey)
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidDailyEntry(incoming(), userId, dayKey)
+        && incoming().uid == existing().uid
+        && incoming().dayKey == existing().dayKey
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['nickname', 'avatarId', 'updatedAt'])
+          ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['nickname', 'avatarId', 'score', 'gamesCleared', 'updatedAt'])
+            && incoming().score >= existing().score
+            && incoming().score - existing().score <= 50000
+            && incoming().gamesCleared >= existing().gamesCleared
+          )
+        );
+      allow delete: if isDayKey(dayKey) && isValidId(userId) && isOwner(userId);
+    }
+
+    // ---- 4. Weekly Competition Leaderboard (Public non-PII Top 100) ----
+    match /leaderboards_weekly/{weekKey}/entries/{userId} {
+      allow get: if isWeekKey(weekKey) && isValidId(userId);
+      allow list: if isWeekKey(weekKey)
+        && request.query.limit != null
+        && request.query.limit <= 100
+        && resource.data.score is int
+        && resource.data.score >= 0;
+      allow create: if isWeekKey(weekKey)
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidWeeklyEntry(incoming(), userId, weekKey)
+        && incoming().score <= 500000
+        && incoming().updatedAt == request.time;
+      allow update: if isWeekKey(weekKey)
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidWeeklyEntry(incoming(), userId, weekKey)
+        && incoming().uid == existing().uid
+        && incoming().weekKey == existing().weekKey
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['nickname', 'avatarId', 'updatedAt'])
+          ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['nickname', 'avatarId', 'score', 'gamesCleared', 'bossesDefeated', 'updatedAt'])
+            && incoming().score >= existing().score
+            && incoming().score - existing().score <= 50000
+            && incoming().gamesCleared >= existing().gamesCleared
+            && incoming().bossesDefeated >= existing().bossesDefeated
+          )
+        );
+      allow delete: if isWeekKey(weekKey) && isValidId(userId) && isOwner(userId);
+    }
+  }
+}
